@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#100b12">
+<title>SP STUDIOS | Christmas BGM Browser</title>
+<style>
+:root{color-scheme:dark;--bg:#100b12;--panel:#1b121d;--red:#c52c42;--gold:#f3c96b;--muted:#b9aab8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#3a1424 0,#100b12 55%);color:#fff;font:16px/1.5 system-ui,Arial,sans-serif;min-height:100vh}
+header{padding:34px 18px 22px;text-align:center} .brand{color:var(--gold);letter-spacing:.22em;font-size:.76rem;font-weight:800}
+h1{font-size:clamp(2rem,7vw,3.5rem);line-height:1.05;margin:12px 0 8px}header p{color:#d7c9d4;margin:0 auto;max-width:620px}
+main{max-width:1050px;margin:auto;padding:10px 16px 50px}.now{background:linear-gradient(120deg,#351522,#211522);border:1px solid #673044;border-radius:18px;padding:18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.now small{color:var(--gold);letter-spacing:.12em;font-weight:700}.now strong{display:block;font-size:1.15rem;margin-top:4px}
+button{font:inherit;cursor:pointer}.mainbtn{border:0;border-radius:999px;background:var(--red);color:white;padding:12px 22px;font-weight:800}.mainbtn:hover{filter:brightness(1.15)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
+.track{background:linear-gradient(145deg,#211723,#17111b);border:1px solid #493040;border-radius:16px;padding:17px;min-height:175px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px}.emoji{width:48px;height:48px;display:grid;place-items:center;background:#39202c;border-radius:14px;font-size:1.55rem}
+.track h2{font-size:1.02rem;margin:0}.track p{font-size:.88rem;color:var(--muted);margin:12px 0 16px;flex:1}
+.play{align-self:flex-start;border:1px solid #8d4053;background:#321723;color:#fff;border-radius:999px;padding:8px 16px;font-weight:700}.play[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+footer{text-align:center;color:#9e8d9b;font-size:.8rem;padding:24px}
+</style>
+</head>
+<body>
+<header><div class="brand">SP STUDIOS PRESENTS</div><h1>Christmas BGM Browser</h1><p>Ten original Christmas-inspired instrumental soundscapes. Preview each track and choose the mood for your game or website.</p></header>
+<main>
+<section class="now"><div><small>NOW PLAYING</small><strong id="current">Choose a Christmas BGM</strong><span id="status" style="display:block;color:#c9b8c6;font-size:.85rem">Tap Play to begin listening.</span></div><button class="mainbtn" id="stop">■ Stop</button></section>
+<section class="grid" id="tracks"></section>
+</main>
+<footer>Original procedural instrumental previews · No copyrighted song melodies · SP STUDIOS</footer>
+<script>
+const tracks=[
+{name:"Christmas Bells",icon:"🔔",desc:"Bright, sparkling bells with a gentle festive pulse.",wave:"sine",mode:"bell",tempo:116},
+{name:"Piano Christmas",icon:"🎹",desc:"Warm piano-like notes with a peaceful winter feeling.",wave:"triangle",mode:"piano",tempo:94},
+{name:"Orchestral Christmas",icon:"🎻",desc:"A grand layered theme with strings and brass-like tones.",wave:"sawtooth",mode:"orchestra",tempo:104},
+{name:"Winter Flute",icon:"🪈",desc:"A soft, airy flute-style melody over calm harmony.",wave:"sine",mode:"flute",tempo:88},
+{name:"Violin Snowfall",icon:"🎻",desc:"Expressive sustained string tones and a flowing melody.",wave:"sawtooth",mode:"violin",tempo:98},
+{name:"Acoustic Christmas",icon:"🎸",desc:"Gentle plucked, guitar-like notes and a cosy rhythm.",wave:"triangle",mode:"guitar",tempo:108},
+{name:"Christmas Music Box",icon:"🎁",desc:"Delicate music-box chimes with a magical sparkle.",wave:"sine",mode:"box",tempo:112},
+{name:"Neon Christmas Synth",icon:"✨",desc:"A modern, uplifting festive electronic sound.",wave:"square",mode:"synth",tempo:120},
+{name:"Santa's Sleigh Ride",icon:"🛷",desc:"Playful bells and bouncing notes for a sleigh-ride mood.",wave:"triangle",mode:"sleigh",tempo:126},
+{name:"Grand Christmas Celebration",icon:"🎄",desc:"A full, joyful finale with bright layered instrumental tones.",wave:"sawtooth",mode:"grand",tempo:118}
+];
+const root=document.getElementById("tracks"),current=document.getElementById("current"),status=document.getElementById("status");
+let ctx=null,timers=[],active=-1,playing=false;
+const melody=[0,4,7,5,2,5,9,7,4,7,11,9,5,2,4,0],scale=[0,2,4,5,7,9,11,12];
+function clear(){timers.forEach(clearTimeout);timers=[];if(ctx){ctx.close();ctx=null}playing=false;document.querySelectorAll(".play").forEach(b=>{b.textContent="▶ Play";b.setAttribute("aria-pressed","false")});}
+function tone(freq,start,dur,wave,vol,mode){
+ if(!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+ o.type=wave;o.frequency.setValueAtTime(freq,start);
+ f.type="lowpass";f.frequency.setValueAtTime(mode==="flute"?1900:5200,start);
+ g.gain.setValueAtTime(.0001,start);
+ const peak=mode==="bell"||mode==="box"||mode==="piano"?.16:.075;
+ g.gain.exponentialRampToValueAtTime(peak*vol,start+.025);
+ g.gain.exponentialRampToValueAtTime(.0001,start+dur);
+ o.connect(f);f.connect(g);g.connect(ctx.destination);o.start(start);o.stop(start+dur+.04);
+}
+async function play(i){
+ clear();active=i;const t=tracks[i];ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();playing=true;
+ current.textContent=t.name;status.textContent="Playing · Original instrumental preview";
+ document.querySelectorAll(".play")[i].textContent="Ⅱ Pause";document.querySelectorAll(".play")[i].setAttribute("aria-pressed","true");
+ const beat=60/t.tempo,base=261.63;
+ function loop(){
+  if(!ctx||!playing)return;const start=ctx.currentTime+.06;
+  melody.forEach((n,j)=>{
+   const note=base*Math.pow(2,(scale[n%8]+(n>7?12:0))/12);
+   const when=start+j*beat*.5;
+   let wave=t.wave,mode=t.mode,dur=beat*.42,vol=1;
+   if(mode==="flute"){wave="sine";dur=beat*.8;vol=.75}
+   if(mode==="violin"||mode==="orchestra"||mode==="grand"){dur=beat*.85;vol=.55}
+   if(mode==="guitar"){dur=beat*.32;vol=.8}
+   if(mode==="synth"){dur=beat*.48;vol=.45}
+   tone(note,when,dur,wave,vol,mode);
+   if(["orchestra","grand","violin"].includes(mode))tone(note*.5,when,beat*.85,"triangle",.28,"pad");
+   if(["bell","box","sleigh","grand"].includes(mode)&&j%2===0)tone(note*2,when,beat*.3,"sine",.55,"bell");
+   if(["piano","grand"].includes(mode)&&j%4===0)tone(note*.75,when,beat*.55,"triangle",.28,"piano");
+  });
+  if(["sleigh","grand"].includes(t.mode))for(let k=0;k<8;k++)tone(1300+(k%3)*180,start+k*beat*.22,.09,"sine",.16,"bell");
+  timers.push(setTimeout(loop,beat*8*1000));
+ }
+ loop();
+}
+tracks.forEach((t,i)=>{const card=document.createElement("article");card.className="track";card.innerHTML='<div class="top"><div class="emoji">'+t.icon+'</div><h2>'+String(i+1).padStart(2,"0")+' · '+t.name+'</h2></div><p>'+t.desc+'</p><button class="play" aria-pressed="false">▶ Play</button>';card.querySelector("button").addEventListener("click",()=>{if(active===i&&playing){clear();current.textContent="Paused";status.textContent="Tap Play to listen again."}else play(i)});root.appendChild(card)});
+document.getElementById("stop").addEventListener("click",()=>{clear();current.textContent="Choose a Christmas BGM";status.textContent="Playback stopped."});
+</script>
+</body></html>
